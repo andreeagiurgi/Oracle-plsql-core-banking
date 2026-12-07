@@ -50,3 +50,4 @@ VALUES (1, 3, 500.00, 'RON', 'TRANSFER', 'SUCCESS', 'Dinner split transfer');
 
 INSERT INTO transactions (source_account_id, destination_account_id, amount, currency, transaction_type, status, description)
 VALUES (NULL, 4, 15000.00, 'RON', 'DEPOSIT', 'SUCCESS', 'Savings fund setup');
+commit;
