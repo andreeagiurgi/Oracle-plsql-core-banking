@@ -119,7 +119,7 @@ GROUP BY c.client_id, c.first_name, c.last_name;
 
 ---------------------------------------------------------------------------------------------------------------------------------------------------
 
-CREATE OR REPLACE VIEW vw_client_portfolio AS
+CREATE OR REPLACE VIEW vw_client_portfolio_summary AS
 select c.client_id, c.first_name || ' '|| c.last_name AS full_name, a.account_id, a.iban, a.currency, a.balance AS balance, 
       CASE WHEN UPPER(TRIM(a.currency)) ='RON' THEN a.balance
       ELSE ROUND(a.balance*NVL(er.rate, 1), 2)
