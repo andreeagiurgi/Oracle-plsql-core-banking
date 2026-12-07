@@ -15,8 +15,7 @@ LEFT JOIN accounts a ON c.client_id = a.client_id AND a.status = 'ACTIVE'
 LEFT JOIN exchange_rates er ON a.currency = er.from_currency AND er.to_currency = 'RON'
 GROUP BY c.client_id, c.first_name, c.last_name, c.email;
 
-
-
+---------------------------------------------------------------------------------------------------------------------
 
 CREATE OR REPLACE VIEW vw_account_statements AS
 WITH account_movements AS (
@@ -59,8 +58,7 @@ FROM account_movements m
 JOIN accounts a ON m.account_id = a.account_id
 JOIN clients c ON a.client_id = c.client_id;
 
-
-
+----------------------------------------------------------------------------------------------------------------
 
 CREATE OR REPLACE VIEW vw_client_transactions_summary AS
 WITH client_ops AS (
@@ -118,3 +116,39 @@ FROM clients c
 LEFT JOIN client_ops cl
     ON c.client_id=cl.client_id
 GROUP BY c.client_id, c.first_name, c.last_name;
+
+---------------------------------------------------------------------------------------------------------------------------------------------------
+
+CREATE OR REPLACE VIEW vw_client_portfolio AS
+select c.client_id, c.first_name || ' '|| c.last_name AS full_name, a.account_id, a.iban, a.currency, a.balance AS balance, 
+      CASE WHEN UPPER(TRIM(a.currency)) ='RON' THEN a.balance
+      ELSE ROUND(a.balance*NVL(er.rate, 1), 2)
+      END AS balance_in_ron, a.status
+FROM clients c  JOIN accounts a ON c.client_id=a.client_id
+LEFT JOIN exchange_rates er ON UPPER(TRIM(er.from_currency))=UPPER(TRIM(a.currency))
+           AND UPPER(TRIM(er.to_currency))='RON';
+
+----------------------------------------------------------------------------------------------------------------------------------------------------
+
+CREATE OR REPLACE TRIGGER trg_accounts_audit
+AFTER UPDATE OF status, balance ON accounts
+FOR EACH ROW
+WHEN (NEW.status <> OLD.status OR NEW.balance <> OLD.balance)
+DECLARE v_event VARCHAR2(50); 
+        v_details VARCHAR2(500);
+BEGIN 
+   IF :NEW.status <> :OLD.status AND :NEW.balance <> :OLD.balance THEN
+     v_event := 'ACCOUNT_STATUS_AND_BALANCE';
+     v_details := 'Account ID ' || :NEW.account_id || ': status ' || :OLD.status || '->' || :NEW.status ||
+         '; balance ' || :OLD.balance || ' -> ' || :NEW.balance || ' by ' || USER;
+    ELSIF :NEW.status <> :OLD.status THEN
+       v_event := 'ACCOUNT_STATUS_CHANGE';
+       v_details := 'Account ID ' || :NEW.account_id || ': status ' || :OLD.status || '->' || :NEW.status || ' by ' || USER;
+    ELSE
+      v_event := 'ACCOUNT_BALANCE_CHANGE';
+      v_details := 'Account ID ' || :NEW.account_id || ': balance ' || :OLD.balance || ' -> ' || :NEW.balance || ' by ' || USER;
+    END IF;
+    INSERT INTO audit_logs (event_type, action_description) 
+        VALUES (v_event, v_details);
+END;
+/
